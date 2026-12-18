@@ -1,0 +1,6 @@
+# copy to .dev.vars for local dev; in production use: npx wrangler secret put <NAME>
+ADMIN_TOKEN=change-me-long-random
+OTP_PEPPER=change-me-long-random
+WEBHOOK_PATH_SECRET=change-me-long-random
+GUPSHUP_API_KEY=
+GUPSHUP_APP_TOKEN=

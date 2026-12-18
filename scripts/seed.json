@@ -1,0 +1,39 @@
+{
+  "templates": [
+    { "name": "otp", "category": "AUTHENTICATION", "gupshup_template_id": "REPLACE_otp", "params": ["{{code}}"], "button_params": ["{{code}}"], "description": "Login / checkout OTP with copy-code button" },
+
+    { "name": "welcome_student", "gupshup_template_id": "REPLACE_welcome_student", "params": ["{{name}}", "{{tenant.brand_name}}", "{{login_url}}"] },
+    { "name": "course_enrolled", "gupshup_template_id": "REPLACE_course_enrolled", "params": ["{{name}}", "{{course_name}}", "{{tenant.brand_name}}", "{{course_url}}"] },
+    { "name": "learning_nudge", "category": "MARKETING", "gupshup_template_id": "REPLACE_learning_nudge", "params": ["{{name}}", "{{course_name}}", "{{course_url}}"] },
+    { "name": "class_reminder", "gupshup_template_id": "REPLACE_class_reminder", "params": ["{{name}}", "{{class_title}}", "{{starts_at}}", "{{join_url}}"] },
+    { "name": "certificate_ready", "gupshup_template_id": "REPLACE_certificate_ready", "params": ["{{name}}", "{{course_name}}", "{{certificate_url}}"] },
+    { "name": "payment_due", "gupshup_template_id": "REPLACE_payment_due", "params": ["{{name}}", "{{amount}}", "{{item}}", "{{due_date}}", "{{pay_url}}"] },
+
+    { "name": "order_confirmed", "gupshup_template_id": "REPLACE_order_confirmed", "params": ["{{name}}", "{{order_id}}", "{{tenant.brand_name}}", "{{total}}"] },
+    { "name": "order_shipped", "gupshup_template_id": "REPLACE_order_shipped", "params": ["{{name}}", "{{order_id}}", "{{courier}}", "{{tracking_url}}"] },
+    { "name": "order_delivered", "gupshup_template_id": "REPLACE_order_delivered", "params": ["{{name}}", "{{order_id}}"] },
+    { "name": "payment_failed", "gupshup_template_id": "REPLACE_payment_failed", "params": ["{{name}}", "{{order_id}}", "{{retry_url}}"] },
+    { "name": "cart_reminder_1", "category": "MARKETING", "gupshup_template_id": "REPLACE_cart_reminder_1", "params": ["{{name}}", "{{items}}", "{{tenant.brand_name}}", "{{cart_url}}"] },
+    { "name": "cart_reminder_2", "category": "MARKETING", "gupshup_template_id": "REPLACE_cart_reminder_2", "params": ["{{name}}", "{{items}}", "{{cart_url}}"] }
+  ],
+  "flows": [
+    { "name": "student_welcome", "trigger_event": "user_signed_up", "steps": [{ "delay_minutes": 0, "template": "welcome_student" }] },
+    { "name": "course_onboarding", "trigger_event": "course_enrolled",
+      "steps": [{ "delay_minutes": 0, "template": "course_enrolled" }, { "delay_minutes": 4320, "template": "learning_nudge" }, { "delay_minutes": 10080, "template": "learning_nudge" }],
+      "cancel_on": ["course_started", "course_completed"] },
+    { "name": "certificate", "trigger_event": "course_completed", "steps": [{ "delay_minutes": 0, "template": "certificate_ready" }] },
+    { "name": "fee_reminder", "trigger_event": "payment_due",
+      "steps": [{ "delay_minutes": 0, "template": "payment_due" }, { "delay_minutes": 2880, "template": "payment_due" }],
+      "cancel_on": ["payment_received"] },
+
+    { "name": "order_confirmation", "trigger_event": "order_placed", "steps": [{ "delay_minutes": 0, "template": "order_confirmed" }] },
+    { "name": "order_shipping", "trigger_event": "order_shipped", "steps": [{ "delay_minutes": 0, "template": "order_shipped" }] },
+    { "name": "order_delivery", "trigger_event": "order_delivered", "steps": [{ "delay_minutes": 0, "template": "order_delivered" }] },
+    { "name": "cart_recovery", "trigger_event": "cart_abandoned",
+      "steps": [{ "delay_minutes": 60, "template": "cart_reminder_1" }, { "delay_minutes": 1440, "template": "cart_reminder_2" }],
+      "cancel_on": ["order_placed"], "stop_on_reply": true },
+    { "name": "payment_retry", "trigger_event": "payment_failed",
+      "steps": [{ "delay_minutes": 0, "template": "payment_failed" }, { "delay_minutes": 360, "template": "payment_failed" }],
+      "cancel_on": ["order_placed", "payment_received"] }
+  ]
+}

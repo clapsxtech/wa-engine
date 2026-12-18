@@ -1,0 +1,22 @@
+{
+  "name": "wa-engine",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc",
+    "db:migrate:local": "wrangler d1 migrations apply wa-engine --local",
+    "db:migrate:remote": "wrangler d1 migrations apply wa-engine --remote"
+  },
+  "type": "module",
+  "dependencies": {
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "private": true
+}

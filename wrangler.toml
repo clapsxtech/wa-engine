@@ -1,0 +1,25 @@
+name = "wa-engine"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wa-engine"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+GUPSHUP_MODE = "mock"            # mock | v1 | partner  -> set to "v1" when ready to send for real
+GUPSHUP_SOURCE = "91XXXXXXXXXX"  # your coexistence WhatsApp number, digits only
+GUPSHUP_APP_NAME = "YourGupshupApp"
+GUPSHUP_APP_ID = ""              # only for GUPSHUP_MODE = "partner"
+DEFAULT_COUNTRY_CODE = "91"
+OTP_TTL_SECONDS = "300"
+OTP_LENGTH = "6"
+
+[observability]
+enabled = true
