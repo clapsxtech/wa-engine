@@ -10,7 +10,7 @@ Browser ──► LMS/store backend ──(Bearer wae_…)──► wa-engine �
 
 ## Basics
 
-- **Base URL:** `https://wa-engine.<your-subdomain>.workers.dev`, or a custom domain.
+- **Base URL:** `https://wa-engine.skillvard.com` (also reachable at `wa-engine.clapsxtech.workers.dev`).
 - **Auth header:** `Authorization: Bearer <tenant api key>`. Each academy, and the store, is its own tenant with its own key.
 - **Phone numbers:** send them as `+919876543210`, `919876543210` or `9876543210`. A 10-digit number gets `DEFAULT_COUNTRY_CODE` added in front.
 - **Idempotency:** send `idempotency_key` in the body, or an `Idempotency-Key` header. If you retry with the same key, you get the first result back and nothing is sent twice.

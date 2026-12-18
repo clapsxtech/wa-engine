@@ -12,7 +12,7 @@ Docs: [docs/INTEGRATION.md](docs/INTEGRATION.md) explains how the LMS and store 
 
 ## Admin dashboard
 
-Open **`/dashboard/`**, for example `https://wa-engine.clapsxtech.workers.dev/dashboard/`, and sign in with `ADMIN_TOKEN`. From there you can:
+Open **`/dashboard/`**, for example `https://wa-engine.skillvard.com/dashboard/`, and sign in with `ADMIN_TOKEN`. From there you can:
 - see an overview of the last 24 hours;
 - create, edit and disable tenants, and rotate their API keys;
 - map templates to Gupshup template IDs;
@@ -71,10 +71,10 @@ Then:
 
 ```bash
 npm run deploy
-BASE=https://wa-engine.<you>.workers.dev ADMIN_TOKEN=... bash scripts/seed.sh
+BASE=https://wa-engine.skillvard.com ADMIN_TOKEN=... bash scripts/seed.sh
 ```
 
-**In Gupshup**, set the app's callback URL to `https://wa-engine.<you>.workers.dev/webhooks/gupshup/<WEBHOOK_PATH_SECRET>`. Turn on message events (sent, delivered, read, failed) and inbound messages. Also subscribe to the coexistence webhooks, so messages you send from the WhatsApp Business app are logged.
+**In Gupshup**, set the app's callback URL to `https://wa-engine.skillvard.com/webhooks/gupshup/<WEBHOOK_PATH_SECRET>`. Turn on message events (sent, delivered, read, failed) and inbound messages. Also subscribe to the coexistence webhooks, so messages you send from the WhatsApp Business app are logged.
 
 ## Add a tenant (each academy, plus the store)
 
