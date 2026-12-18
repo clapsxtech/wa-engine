@@ -165,7 +165,11 @@ admin.get('/overview', async (c) => {
   const { results: byTenant } = await c.env.DB.prepare(
     `SELECT COALESCE(tenant_id,'(unattributed)') AS tenant_id, kind, COUNT(*) AS n FROM messages WHERE created_at > ? GROUP BY tenant_id, kind`,
   ).bind(since).all();
+  const next = await c.env.DB.prepare(
+    `SELECT tenant_id, phone, flow_name, template_name, run_at FROM jobs WHERE status = 'pending' ORDER BY run_at LIMIT 1`,
+  ).first();
   return c.json({
+    next,
     mode: c.env.GUPSHUP_MODE, source: c.env.GUPSHUP_SOURCE, app_name: c.env.GUPSHUP_APP_NAME,
     tenants, sent24, failed24, delivered24, read24, otps24, otpOk24, inbound24, pending, optOuts, byTenant,
   });
