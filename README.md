@@ -10,6 +10,18 @@ wa-engine is a multi-tenant WhatsApp engine (OTP, follow-ups and notifications) 
 
 Docs: [docs/INTEGRATION.md](docs/INTEGRATION.md) explains how the LMS and store call it. [docs/TEMPLATES.md](docs/TEMPLATES.md) lists the templates to create in Gupshup.
 
+## Admin dashboard
+
+Open **`/dashboard/`**, for example `https://wa-engine.clapsxtech.workers.dev/dashboard/`, and sign in with `ADMIN_TOKEN`. From there you can:
+- see an overview of the last 24 hours;
+- create, edit and disable tenants, and rotate their API keys;
+- map templates to Gupshup template IDs;
+- build follow-up flows (event → timed steps → events that stop them);
+- browse the message log and see delivery status;
+- see scheduled follow-ups, and send them now or cancel them;
+- view events and manage opt-outs;
+- send a test OTP, template or event from a test console.
+
 ## Layout
 
 ```
@@ -21,6 +33,7 @@ src/services/send.ts    template/text send, opt-out + 24h checks, logging
 src/routes/api.ts       tenant API  (/v1/*)
 src/routes/admin.ts     admin API   (/admin/*)
 src/routes/webhook.ts   Gupshup callback (/webhooks/gupshup/<secret>)
+public/dashboard/       admin UI (static, served by Workers assets)
 migrations/             D1 schema
 scripts/seed.json       starter templates + flows (LMS + store)
 ```

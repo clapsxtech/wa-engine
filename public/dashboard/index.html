@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WA Engine · Admin</title>
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<!-- Login -->
+<div id="login" class="login hidden">
+  <form id="loginForm" class="card login-card">
+    <div class="brand"><span class="logo">wa</span> WA Engine</div>
+    <p class="muted">Enter the admin token (the <code>ADMIN_TOKEN</code> secret).</p>
+    <input id="tokenInput" type="password" placeholder="Admin token" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</div>
+
+<!-- App -->
+<div id="app" class="app hidden">
+  <aside class="side">
+    <div class="brand"><span class="logo">wa</span> WA Engine</div>
+    <nav id="nav">
+      <a href="#overview">Overview</a>
+      <a href="#tenants">Tenants</a>
+      <a href="#templates">Templates</a>
+      <a href="#flows">Follow-up flows</a>
+      <a href="#messages">Messages</a>
+      <a href="#jobs">Scheduled</a>
+      <a href="#events">Events</a>
+      <a href="#optouts">Opt-outs</a>
+      <a href="#test">Test console</a>
+    </nav>
+    <div class="side-foot">
+      <div id="modeBadge" class="badge"></div>
+      <button class="btn ghost small" id="logout">Sign out</button>
+    </div>
+  </aside>
+  <main>
+    <header class="top">
+      <h1 id="title"></h1>
+      <div id="actions"></div>
+    </header>
+    <section id="view"></section>
+  </main>
+</div>
+
+<dialog id="modal"><form method="dialog" id="modalForm" class="modal"></form></dialog>
+<div id="toast" class="toast"></div>
+<script src="./app.js"></script>
+</body>
+</html>

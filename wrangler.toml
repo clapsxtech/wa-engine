@@ -23,3 +23,7 @@ OTP_LENGTH = "6"
 
 [observability]
 enabled = true
+
+# Admin dashboard (static files) served at /dashboard/
+[assets]
+directory = "public"

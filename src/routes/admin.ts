@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
-import type { AppBindings } from '../env';
-import { now, randomToken, safeEqual, sha256 } from '../lib/util';
-import { runDueJobs } from '../services/flows';
+import type { AppBindings, Tenant } from '../env';
+import { normalizePhone, now, randomToken, safeEqual, sha256 } from '../lib/util';
+import { handleEvent, runDueJobs } from '../services/flows';
+import { sendOtp } from '../services/otp';
+import { SendError, sendTemplate } from '../services/send';
 
 /** Admin API (you, not tenants): "Authorization: Bearer <ADMIN_TOKEN>". */
 export const admin = new Hono<AppBindings>();
@@ -144,6 +146,117 @@ admin.get('/stats', async (c) => {
 });
 
 admin.post('/run-jobs', async (c) => c.json(await runDueJobs(c.env)));
+
+admin.get('/overview', async (c) => {
+  const since = now() - 86400_000;
+  const one = (sql: string, ...a: unknown[]) => c.env.DB.prepare(sql).bind(...a).first<{ n: number }>().then((r) => r?.n ?? 0);
+  const [tenants, sent24, failed24, delivered24, read24, otps24, otpOk24, inbound24, pending, optOuts] = await Promise.all([
+    one(`SELECT COUNT(*) n FROM tenants WHERE active = 1`),
+    one(`SELECT COUNT(*) n FROM messages WHERE direction='out' AND kind != 'echo' AND created_at > ?`, since),
+    one(`SELECT COUNT(*) n FROM messages WHERE direction='out' AND status='failed' AND created_at > ?`, since),
+    one(`SELECT COUNT(*) n FROM messages WHERE direction='out' AND status IN ('delivered','read') AND created_at > ?`, since),
+    one(`SELECT COUNT(*) n FROM messages WHERE direction='out' AND status='read' AND created_at > ?`, since),
+    one(`SELECT COUNT(*) n FROM otps WHERE created_at > ?`, since),
+    one(`SELECT COUNT(*) n FROM otps WHERE created_at > ? AND consumed_at IS NOT NULL AND attempts > 0`, since),
+    one(`SELECT COUNT(*) n FROM messages WHERE direction='in' AND created_at > ?`, since),
+    one(`SELECT COUNT(*) n FROM jobs WHERE status='pending'`),
+    one(`SELECT COUNT(*) n FROM opt_outs`),
+  ]);
+  const { results: byTenant } = await c.env.DB.prepare(
+    `SELECT COALESCE(tenant_id,'(unattributed)') AS tenant_id, kind, COUNT(*) AS n FROM messages WHERE created_at > ? GROUP BY tenant_id, kind`,
+  ).bind(since).all();
+  return c.json({
+    mode: c.env.GUPSHUP_MODE, source: c.env.GUPSHUP_SOURCE, app_name: c.env.GUPSHUP_APP_NAME,
+    tenants, sent24, failed24, delivered24, read24, otps24, otpOk24, inbound24, pending, optOuts, byTenant,
+  });
+});
+
+function filters(c: any, cols: Record<string, string>) {
+  const where: string[] = [];
+  const args: unknown[] = [];
+  for (const [q, col] of Object.entries(cols)) {
+    const v = c.req.query(q);
+    if (v) where.push(`${col} = ?`), args.push(v);
+  }
+  return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', args };
+}
+const lim = (c: any) => Math.min(Math.max(Number(c.req.query('limit') ?? 100), 1), 500);
+
+admin.get('/messages', async (c) => {
+  const f = filters(c, { tenant: 'tenant_id', phone: 'phone', status: 'status', kind: 'kind', direction: 'direction' });
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, tenant_id, phone, direction, kind, template_name, CASE WHEN kind='otp' THEN NULL ELSE body END AS body,
+            provider_id, status, error, created_at, updated_at
+     FROM messages ${f.sql} ORDER BY created_at DESC LIMIT ?`,
+  ).bind(...f.args, lim(c)).all();
+  return c.json({ messages: results });
+});
+
+admin.get('/jobs', async (c) => {
+  const f = filters(c, { tenant: 'tenant_id', phone: 'phone', status: 'status', flow: 'flow_name' });
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, tenant_id, phone, flow_name, step_index, ref, template_name, run_at, status, attempts, last_error, created_at
+     FROM jobs ${f.sql} ORDER BY run_at DESC LIMIT ?`,
+  ).bind(...f.args, lim(c)).all();
+  return c.json({ jobs: results });
+});
+
+admin.post('/jobs/:id/cancel', async (c) => {
+  const r = await c.env.DB.prepare(`UPDATE jobs SET status='cancelled', last_error='cancelled by admin', updated_at=? WHERE id=? AND status='pending'`)
+    .bind(now(), c.req.param('id')).run();
+  return c.json({ cancelled: r.meta.changes });
+});
+
+admin.post('/jobs/:id/run-now', async (c) => {
+  const r = await c.env.DB.prepare(`UPDATE jobs SET run_at=?, updated_at=? WHERE id=? AND status='pending'`)
+    .bind(now(), now(), c.req.param('id')).run();
+  if (r.meta.changes) await runDueJobs(c.env);
+  return c.json({ triggered: r.meta.changes });
+});
+
+admin.get('/events', async (c) => {
+  const f = filters(c, { tenant: 'tenant_id', phone: 'phone', name: 'name' });
+  const { results } = await c.env.DB.prepare(`SELECT * FROM events ${f.sql} ORDER BY created_at DESC LIMIT ?`).bind(...f.args, lim(c)).all();
+  return c.json({ events: results });
+});
+
+admin.get('/opt-outs', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT * FROM opt_outs ORDER BY created_at DESC LIMIT 1000').all();
+  return c.json({ opt_outs: results });
+});
+
+admin.post('/opt-outs', async (c) => {
+  const b: any = await c.req.json().catch(() => ({}));
+  const phone = normalizePhone(b.phone, c.env.DEFAULT_COUNTRY_CODE);
+  if (!phone) return c.json({ error: 'invalid phone' }, 400);
+  await c.env.DB.prepare('INSERT OR IGNORE INTO opt_outs (phone, reason, created_at) VALUES (?, ?, ?)').bind(phone, b.reason ?? 'admin', now()).run();
+  return c.json({ ok: true, phone });
+});
+
+admin.delete('/flows/:tenant/:name', async (c) => {
+  const tenant = c.req.param('tenant') === '_global' ? '' : c.req.param('tenant');
+  const r = await c.env.DB.prepare('DELETE FROM flows WHERE tenant_id = ? AND name = ?').bind(tenant, c.req.param('name')).run();
+  return c.json({ deleted: r.meta.changes });
+});
+
+/** Send a template / fire an event / send an OTP as a tenant, from the dashboard. */
+admin.post('/test', async (c) => {
+  const b: any = await c.req.json().catch(() => ({}));
+  const tenant = await c.env.DB.prepare('SELECT id, name, brand_name, webhook_url, webhook_secret, otp_hourly_cap, active FROM tenants WHERE id = ?')
+    .bind(b.tenant_id ?? '').first<Tenant>();
+  if (!tenant) return c.json({ error: 'tenant not found' }, 404);
+  const phone = normalizePhone(b.phone, c.env.DEFAULT_COUNTRY_CODE);
+  if (!phone) return c.json({ error: 'invalid phone' }, 400);
+  const data = typeof b.data === 'object' && b.data ? b.data : {};
+  try {
+    if (b.action === 'otp') return c.json(await sendOtp(c.env, tenant, phone, b.purpose || 'login'));
+    if (b.action === 'event') return c.json(await handleEvent(c.env, tenant, { phone, event: b.event, data, ref: b.ref ?? null }));
+    return c.json(await sendTemplate(c.env, { tenant, phone, template: b.template, data }));
+  } catch (e: any) {
+    if (e instanceof SendError) return c.json({ error: e.code, message: e.message }, e.status as any);
+    throw e;
+  }
+});
 
 admin.delete('/opt-outs/:phone', async (c) => {
   const r = await c.env.DB.prepare('DELETE FROM opt_outs WHERE phone = ?').bind(c.req.param('phone')).run();
