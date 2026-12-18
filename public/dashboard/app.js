@@ -122,9 +122,9 @@ async function start() {
 async function loadRefs() {
   const [t, tp, o] = await Promise.all([api('/tenants'), api('/templates'), api('/overview')]);
   state.tenants = t.tenants; state.templates = tp.templates; state.overview = o;
-  const live = o.mode !== 'mock';
-  $('#modeBadge').className = 'tag ' + (live ? 'ok' : 'warn');
-  $('#modeBadge').textContent = live ? `Live · ${o.mode}` : 'Mock mode · not sending';
+  const live = o.mode !== 'mock' && o.has_key;
+  $('#modeBadge').className = 'tag ' + (live ? 'ok' : o.mode === 'mock' ? 'warn' : 'bad');
+  $('#modeBadge').textContent = live ? `Live · ${o.mode}` : o.mode === 'mock' ? 'Mock mode · not sending' : 'Not connected · no API key';
 }
 
 // ---------- router ----------
@@ -156,15 +156,17 @@ async function overview() {
     try { const r = await api('/run-jobs', { method: 'POST' }); toast(`${r.sent} sent · ${r.failed} failed of ${r.due} due`); overview(); }
     finally { b.disabled = false; }
   };
-  const live = o.mode !== 'mock';
+  const live = o.mode !== 'mock' && o.has_key;
   const metric = (label, value, hint, ic = '') =>
     `<div class="panel metric"><div class="head label">${ic ? icon(ic) : ''}${esc(label)}</div><div class="v">${esc(value)}</div><div class="meta">${esc(hint)}</div></div>`;
   $('#view').innerHTML = `
-    ${live ? '' : `<div class="banner warn" role="status">${icon('alert')}<div><b>Mock mode.</b> Messages are logged but not sent. Set <code>GUPSHUP_MODE = "v1"</code> in wrangler.toml and add the <code>GUPSHUP_API_KEY</code> secret to go live.</div></div>`}
+    ${o.mode === 'mock' ? `<div class="banner warn" role="status">${icon('alert')}<div><b>Mock mode.</b> Messages are logged but not sent. Set <code>GUPSHUP_MODE = "v1"</code> in wrangler.toml and add the <code>GUPSHUP_API_KEY</code> secret to go live.</div></div>`
+      : !o.has_key ? `<div class="banner bad" role="alert">${icon('alert')}<div><b>Not connected to Gupshup.</b> Every send fails until you add the <code>${o.mode === 'partner' ? 'GUPSHUP_APP_TOKEN' : 'GUPSHUP_API_KEY'}</code> secret in Cloudflare (Workers → wa-engine → Settings → Variables and Secrets).</div></div>` : ''}
+    ${o.secrets_ok ? '' : `<div class="banner bad" role="alert">${icon('alert')}<div><b>Secrets missing.</b> Add <code>OTP_PEPPER</code> and <code>WEBHOOK_PATH_SECRET</code> in Cloudflare. OTPs and the Gupshup webhook don't work without them.</div></div>`}
     <div class="summary">
       <div class="panel identity pad stack">
         <div class="between"><div><div class="label">Sending number</div><div class="page-title mono" style="font-size:24px">${o.source ? '+' + esc(o.source) : '—'}</div></div>
-          <span class="tag ${live ? 'ok' : 'warn'}">${live ? 'Live' : 'Mock mode'}</span></div>
+          <span class="tag ${live ? 'ok' : o.mode === 'mock' ? 'warn' : 'bad'}">${live ? 'Live' : o.mode === 'mock' ? 'Mock mode' : 'No API key'}</span></div>
         <div class="kv">
           <div><div class="label">Gupshup app</div><b>${esc(o.app_name) || '—'}</b></div>
           <div><div class="label">API mode</div><b>${esc(o.mode)}</b></div>
@@ -495,10 +497,11 @@ async function optouts() {
 // ---------- Test console ----------
 async function test() {
   const names = [...new Set(state.templates.map((t) => t.name))];
-  const live = state.overview?.mode !== 'mock';
+  const live = state.overview?.mode !== 'mock' && state.overview?.has_key;
   $('#view').innerHTML = `
     ${live ? `<div class="banner bad">${icon('alert')}<div><b>Live mode.</b> These send real WhatsApp messages. Use your own number.</div></div>`
-      : `<div class="banner info">${icon('alert')}<div><b>Mock mode.</b> Nothing is sent. Check the result here and on the Messages page.</div></div>`}
+      : state.overview?.mode === 'mock' ? `<div class="banner info">${icon('alert')}<div><b>Mock mode.</b> Nothing is sent. Check the result here and on the Messages page.</div></div>`
+      : `<div class="banner bad">${icon('alert')}<div><b>Not connected.</b> Add the Gupshup API key secret first; tests will fail until then.</div></div>`}
     <div class="grid two">
     <form class="panel pad stack" id="testForm">
       <h2 class="panel-title">Run a test</h2>

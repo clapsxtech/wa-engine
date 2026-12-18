@@ -13,10 +13,10 @@ migrations_dir = "migrations"
 crons = ["* * * * *"]
 
 [vars]
-GUPSHUP_MODE = "mock"            # mock | v1 | partner  -> set to "v1" when ready to send for real
-GUPSHUP_SOURCE = "91XXXXXXXXXX"  # your coexistence WhatsApp number, digits only
-GUPSHUP_APP_NAME = "YourGupshupApp"
-GUPSHUP_APP_ID = ""              # only for GUPSHUP_MODE = "partner"
+GUPSHUP_MODE = "v1"              # mock | v1 | partner. v1 sends nothing until the GUPSHUP_API_KEY secret is set
+GUPSHUP_SOURCE = "919072177055"  # coexistence number (display name: Skillvard)
+GUPSHUP_APP_NAME = "OTPANDUPDATE"
+GUPSHUP_APP_ID = "82690edb-48aa-4cd1-8840-873d8f58211f"
 DEFAULT_COUNTRY_CODE = "91"
 OTP_TTL_SECONDS = "300"
 OTP_LENGTH = "6"

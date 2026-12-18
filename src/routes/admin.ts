@@ -170,7 +170,8 @@ admin.get('/overview', async (c) => {
   ).first();
   return c.json({
     next,
-    mode: c.env.GUPSHUP_MODE, source: c.env.GUPSHUP_SOURCE, app_name: c.env.GUPSHUP_APP_NAME,
+    mode: c.env.GUPSHUP_MODE, has_key: !!(c.env.GUPSHUP_MODE === 'partner' ? c.env.GUPSHUP_APP_TOKEN : c.env.GUPSHUP_API_KEY),
+    secrets_ok: !!(c.env.OTP_PEPPER && c.env.WEBHOOK_PATH_SECRET), source: c.env.GUPSHUP_SOURCE, app_name: c.env.GUPSHUP_APP_NAME,
     tenants, sent24, failed24, delivered24, read24, otps24, otpOk24, inbound24, pending, optOuts, byTenant,
   });
 });
